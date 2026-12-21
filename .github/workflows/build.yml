@@ -1,0 +1,40 @@
+# Manual-only CI. Per the STOCH development rules, platform builds run ONLY when a
+# maintainer starts this workflow by hand (Actions -> "STOCH build" -> Run workflow)
+# and picks the target. Nothing here runs on push or pull request.
+name: STOCH build
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Platform to build"
+        required: true
+        type: choice
+        options: [core-tests-only, linux-x64, windows-x64, macos-universal]
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (core only)
+        run: cmake -B build -DSTOCH_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Release
+      - name: Build + run DSP tests
+        run: cmake --build build --target stoch_core_tests -j && ctest --test-dir build --output-on-failure
+
+  plugin:
+    needs: core-tests
+    if: ${{ inputs.target != 'core-tests-only' }}
+    runs-on: ${{ inputs.target == 'windows-x64' && 'windows-latest' || inputs.target == 'macos-universal' && 'macos-14' || 'ubuntu-22.04' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux dependencies
+        if: ${{ inputs.target == 'linux-x64' }}
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --target STOCH_All -j 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STOCH-${{ inputs.target }}
+          path: build/STOCH_artefacts/Release
