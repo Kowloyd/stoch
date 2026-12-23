@@ -1,5 +1,11 @@
 # STOCH — Testing Report
 
+> **2026-12-23 update:** the factory set grew from 80 to 500 presets. The 420 new variations
+> were validated statically (IDs, ranges, syntax), but were **not compiled or rendered**,
+> as requested. The results below come from the last compiled state (80 presets). The
+> first build re-runs everything, including all 500 presets (`stoch_core_tests`) and the
+> VST3 host test (expects 500 programs).
+
 Date: 2026-12-20 · Toolchain: GCC 13.3, CMake (Release, `-O2 -ffast-math -fno-finite-math-only`) · Linux x64 container (2 cores)
 
 ## Scope

@@ -32,7 +32,7 @@ from one CMake project for Windows x64, macOS (universal arm64 + x86_64) and Lin
 | Pulse engine (incl. 16-step custom shape), arpeggiator, 16/32-step sequencer with a 64-pattern bank, all locked to host PPQ | ✅ |
 | Reverb (6 algos, up to 120 s) with pre/post 6-band EQ, delay (6 algos, 10 s) with pre + feedback 6-band EQ, chorus, phaser/flanger, saturation (oversampled), granular, spectral FX, spatial | ✅ |
 | FX routing (5 modes) + Infinite Texture mode | ✅ |
-| Presets: browser, search, categories, favourites, save / save-as / rename / delete / import / export, A/B, undo / redo, randomiser | ✅ 80 factory presets, loudness-calibrated (target is 500) |
+| Presets: browser, search, categories, favourites, save / save-as / rename / delete / import / export, A/B, undo / redo, randomiser | ✅ **500 factory presets** in 16 categories (80 hand-designed and loudness-calibrated + 420 curated variations) |
 | GUI: 5 pages + persistent lower section, 1500 × 950, zoom 75–150 %, tooltips, value readouts, MIDI learn | ✅ |
 
 The full list of what is still missing is in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md#known-limitations--unfinished-modules).
@@ -48,6 +48,8 @@ STOCH/
 ├── Resources/logo.png          logo, converted for the dark panel
 ├── tests/CoreTests.cpp         128 DSP / timing / stability / preset tests
 ├── tests/GuiSnapshot.cpp       renders every GUI page to PNG (review tool)
+├── tests/VST3HostTest.cpp      loads the built .vst3 like a DAW and checks it
+├── tools/gen_presets.py        generator for the 420 preset variations
 ├── docs/screenshots/           current GUI renders
 └── *.md                        documentation set
 ```

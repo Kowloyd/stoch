@@ -43,7 +43,7 @@ int main (int argc, char** argv)
     std::printf ("  host sees %d parameters: %d STOCH + %d VST3 MIDI-CC helper parameters (added by the JUCE VST3 wrapper)\n", inst->getParameters().size(), own, ccEmu);
     juce::ignoreUnused (other);
     CHECK (own >= 1367, "all 1367 STOCH parameters exposed to the host");
-    CHECK (inst->getNumPrograms() == 80, "factory programs: " + juce::String (inst->getNumPrograms()));
+    CHECK (inst->getNumPrograms() == 500, "factory programs: " + juce::String (inst->getNumPrograms()));
 
     bool fin; float pk;
     float rms = render (*inst, 48000, 512, 3.0, true, &pk, fin);
