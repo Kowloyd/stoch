@@ -135,6 +135,16 @@ mono layout, state, automation).
 * Code-wise the project is complete. What remains needs hardware or ears: Windows / macOS
   builds, testing in real DAWs, and listening through the 420 variations.
 
+## 2026-12-28 — All 500 presets rendered + Windows build
+
+* All 500 presets rendered by `stoch_core_tests`: **548/548 passed**.
+* The 420 variations measured and loudness-calibrated (their spread had drifted to
+  -44…-12 dB; now median -20 dBFS RMS, peaks ≤ -1 dBFS).
+* Windows x64 build runs on GitHub Actions (`windows-2022`, Visual Studio 2022 / MSVC),
+  started manually. The same job runs the DSP tests compiled with MSVC and the VST3
+  host test against the freshly built `STOCH.vst3`.
+* New CMake option `STOCH_BUILD_HOST_TEST` (target `StochVST3HostTest`).
+
 ### Decisions that need approval
 
 1. **Platform build:** Linux x64 done. macOS: run `./build_macos.sh` on a Mac. Windows: see BUILD_INSTRUCTIONS.md.

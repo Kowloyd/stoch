@@ -1,6 +1,6 @@
-# Manual-only CI. Per the STOCH development rules, platform builds run ONLY when a
-# maintainer starts this workflow by hand (Actions -> "STOCH build" -> Run workflow)
-# and picks the target. Nothing here runs on push or pull request.
+# Manual-only CI. Platform builds run ONLY when started by hand
+# (Actions -> "STOCH build" -> Run workflow, or `gh workflow run build.yml -f target=...`).
+# Nothing here runs on push or pull request.
 name: STOCH build
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         description: "Platform to build"
         required: true
         type: choice
-        options: [core-tests-only, linux-x64, windows-x64, macos-universal]
+        options: [core-tests-only, windows-x64, linux-x64, macos-universal]
 
 jobs:
   core-tests:
@@ -18,23 +18,39 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure (core only)
         run: cmake -B build -DSTOCH_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Release
-      - name: Build + run DSP tests
-        run: cmake --build build --target stoch_core_tests -j && ctest --test-dir build --output-on-failure
+      - name: Build + run DSP tests (incl. all 500 factory presets)
+        run: cmake --build build --target stoch_core_tests -j 4 && ctest --test-dir build --output-on-failure
 
   plugin:
     needs: core-tests
     if: ${{ inputs.target != 'core-tests-only' }}
-    runs-on: ${{ inputs.target == 'windows-x64' && 'windows-latest' || inputs.target == 'macos-universal' && 'macos-14' || 'ubuntu-22.04' }}
+    runs-on: ${{ inputs.target == 'windows-x64' && 'windows-2022' || inputs.target == 'macos-universal' && 'macos-14' || 'ubuntu-22.04' }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Linux dependencies
         if: ${{ inputs.target == 'linux-x64' }}
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build --config Release --target STOCH_All -j 4
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSTOCH_INSTALL_AFTER_BUILD=OFF -DSTOCH_BUILD_HOST_TEST=ON
+      - name: Build plug-in, DSP tests and host test
+        run: cmake --build build --config Release --target STOCH_All stoch_core_tests StochVST3HostTest -j 4
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -r build/STOCH_artefacts/Release/* dist/
+          ls -R dist | head -40
       - uses: actions/upload-artifact@v4
         with:
           name: STOCH-${{ inputs.target }}
-          path: build/STOCH_artefacts/Release
+          path: dist
+      - name: DSP tests with the platform compiler
+        run: |
+          T=$(find build -name 'stoch_core_tests*' -type f \( -name '*.exe' -o -perm -u+x \) | head -1)
+          echo "running $T"; "$T"
+      - name: VST3 host test (loads the built plug-in like a DAW)
+        run: |
+          H=$(find build -path '*StochVST3HostTest_artefacts*' -type f \( -name 'StochVST3HostTest.exe' -o -name 'StochVST3HostTest' \) | head -1)
+          echo "running $H"; "$H" build/STOCH_artefacts/Release/VST3/STOCH.vst3

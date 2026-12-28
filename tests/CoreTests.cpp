@@ -1,3 +1,4 @@
+#define _USE_MATH_DEFINES // M_PI on MSVC
 // STOCH core DSP tests — framework-free, compiled with any C++20 compiler.
 // Build:  see tests/CMakeLists.txt  (target: stoch_core_tests)
 #include "../Source/core/StochEngine.h"
