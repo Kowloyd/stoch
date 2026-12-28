@@ -144,10 +144,17 @@ mono layout, state, automation).
   started manually. The same job runs the DSP tests compiled with MSVC and the VST3
   host test against the freshly built `STOCH.vst3`.
 * New CMake option `STOCH_BUILD_HOST_TEST` (target `StochVST3HostTest`).
+* The first Windows run found a test-only problem: `main()` of the DSP tests held 15 engines
+  of 68 KB each on the stack. MSVC does not reuse stack slots between scopes, so this
+  overflowed the 1 MB Windows stack (0xC00000FD). The engines are now heap-allocated; the
+  tests pass under ASan + UBSan with a 1 MB stack. The plug-in itself was never affected:
+  the engine lives inside the heap-allocated processor.
+* **Windows x64 result:** MSVC build OK, 548/548 DSP tests, VST3 host test all passed. The
+  packaged build (VST3 + Standalone) is committed to `builds/windows-x64/` by the workflow.
 
 ### Decisions that need approval
 
-1. **Platform build:** Linux x64 done. macOS: run `./build_macos.sh` on a Mac. Windows: see BUILD_INSTRUCTIONS.md.
+1. **Platform build:** Linux x64 done. macOS: run `./build_macos.sh` on a Mac. Windows: done (`builds/windows-x64/`).
 2. **JUCE licence:** not relevant: personal use only, no distribution.
 3. **Identity:** `STOCH Instruments`, `Stch` / `Stc1` are kept (personal build).
 4. **Panel colour:** stay with the photo's black metal, or offer the ivory/cream theme

@@ -5,6 +5,12 @@
 > loudness-calibrated like the base set (median -20 dBFS RMS, every peak ≤ -1 dBFS;
 > percussive presets are peak-limited). The Windows build runs the same tests with MSVC
 > plus the VST3 host test in CI.
+>
+> **Windows x64 (MSVC, Visual Studio 2022, GitHub Actions run 52250213073):** build OK;
+> DSP tests **548 passed, 0 failed**; VST3 host test **ALL PASSED**: 500/500 programs play,
+> 1367 parameters exposed, 4 sample rates × 5 block sizes, mono bus, automation, state round
+> trip (0 differences), editor 1500×950, rapid program changes. The packaged build is in
+> `builds/windows-x64/`.
 
 Date: 2026-12-20 · Toolchain: GCC 13.3, CMake (Release, `-O2 -ffast-math -fno-finite-math-only`) · Linux x64 container (2 cores)
 
