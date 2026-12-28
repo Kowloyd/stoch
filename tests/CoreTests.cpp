@@ -4,11 +4,14 @@
 #include "../Source/core/StochEngine.h"
 #include "../Source/plugin/FactoryPresets.h"
 #include <chrono>
+#include <memory>
 #include <cstdio>
 #include <set>
 #include <string>
 
 using namespace stoch;
+// Engines are heap-allocated in the tests: MSVC does not share stack slots between scopes, and
+// 15 engines x 68 KB in main() exceed the 1 MB default Windows stack.
 
 static int failures = 0, passes = 0;
 #define CHECK(cond, msg) do { if (cond) { ++passes; std::printf ("  [ok]   %s\n", msg); } else { ++failures; std::printf ("  [FAIL] %s  (%s:%d)\n", msg, __FILE__, __LINE__); } } while (0)
@@ -150,7 +153,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- oscillator accuracy
     {
         std::printf ("Engine 9\n");
-        StochEngine e; e.prepare (48000, 512); silenceAll (e);
+        auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
         setP (e, "s_on", 1); setP (e, "s_o1wave", 0); setP (e, "s_o2level", 0); setP (e, "s_o3level", 0); setP (e, "s_drift", 0);
         setP (e, "s_cutoff", 20000); setP (e, "s_flttype", 1); setP (e, "s_res", 0); setP (e, "s_fltenv", 0); setP (e, "s_keytrk", 0); setP (e, "s_drive", 0);
         auto r = run (e, 1.0, { { 0.0, 0x90, 69, 100 } });
@@ -160,18 +163,18 @@ int main (int argc, char** argv)
         CHECK (std::fabs (hz - 440.0f) < 3.0f, msg);
 
         // polyphony limit
-        StochEngine p; p.prepare (48000, 512); silenceAll (p); setP (p, "s_on", 1);
+        auto pOwner = std::make_unique<StochEngine>(); StochEngine& p = *pOwner; p.prepare (48000, 512); silenceAll (p); setP (p, "s_on", 1);
         std::vector<Ev> ev; for (int k = 0; k < 12; ++k) ev.push_back ({ 0.01 * k, 0x90, (uint8_t) (48 + k), 100 });
         run (p, 0.3, ev);
         CHECK (p.voiceCount.load() <= kMaxVoices && p.voiceCount.load() >= 7, "12 held notes -> at most 8 voices (voice stealing)");
 
         // unison + supersaw sanity
-        StochEngine u; u.prepare (48000, 512); silenceAll (u); setP (u, "s_on", 1); setP (u, "s_voicemode", 3); setP (u, "s_univoices", 8); setP (u, "s_oscmode", 2);
+        auto uOwner = std::make_unique<StochEngine>(); StochEngine& u = *uOwner; u.prepare (48000, 512); silenceAll (u); setP (u, "s_on", 1); setP (u, "s_voicemode", 3); setP (u, "s_univoices", 8); setP (u, "s_oscmode", 2);
         auto ru = run (u, 0.5, { { 0, 0x90, 60, 100 }, { 0, 0x90, 64, 100 }, { 0, 0x90, 67, 100 } });
         CHECK (ru.finite() && ru.rms() > 0.01f, "unison x8 supersaw chord renders");
 
         // mono glide: pitch must pass through intermediate frequencies
-        StochEngine g; g.prepare (48000, 512); silenceAll (g); setP (g, "s_on", 1); setP (g, "s_voicemode", 2);
+        auto gOwner = std::make_unique<StochEngine>(); StochEngine& g = *gOwner; g.prepare (48000, 512); silenceAll (g); setP (g, "s_on", 1); setP (g, "s_voicemode", 2);
         setP (g, "s_glideon", 1); setP (g, "s_glidetime", 0.5f); setP (g, "s_glidecurve", 0); setP (g, "s_o1wave", 0); setP (g, "s_o2level", 0); setP (g, "s_drift", 0);
         setP (g, "s_cutoff", 20000); setP (g, "s_flttype", 1); setP (g, "s_fltenv", 0); setP (g, "s_keytrk", 0);
         auto rg = run (g, 1.0, { { 0.0, 0x90, 57, 100 }, { 0.3, 0x90, 69, 100 } });
@@ -306,7 +309,7 @@ int main (int argc, char** argv)
         };
         for (int mode = 0; mode < 2; ++mode)
         {
-            StochEngine e; e.prepare (48000, 512); silenceAll (e);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
             setP (e, "n1_on", 1); setP (e, "n1_envamt", 0); setP (e, "n1_send", 1); setP (e, "n1_route", 4); setP (e, "n1_level", 0.5f);
             setP (e, "c_on", 1); setP (e, "c_mode", (float) mode); setP (e, "c_route", 3); setP (e, "r_model", 4); setP (e, "r_decay", 2); setP (e, "sp_harm", 6);
             setP (e, "sp_hspread", 0); setP (e, "nenv_s", 1);
@@ -317,7 +320,7 @@ int main (int argc, char** argv)
             CHECK (a > off * 2 && b > off * 2 && c > off * 2, msg);
         }
         {
-            StochEngine e; e.prepare (48000, 512); silenceAll (e);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
             setP (e, "s_on", 1); setP (e, "m_mpe", 1); setP (e, "s_o1wave", 0); setP (e, "s_o2level", 0); setP (e, "s_drift", 0); setP (e, "s_bendrange", 2);
             setP (e, "s_cutoff", 20000); setP (e, "s_flttype", 1); setP (e, "s_fltenv", 0); setP (e, "s_keytrk", 0);
             // note on member channel 2, master bend +max on channel 1 (= +2 st), member bend +1/4 (= +12 st)
@@ -328,7 +331,7 @@ int main (int argc, char** argv)
             CHECK (std::fabs (hz - expect) < expect * 0.02f, msg);
         }
         {
-            StochEngine e; e.prepare (48000, 512); silenceAll (e);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
             setP (e, "sx_on", 1); setP (e, "sx_mix", 0.0f); setP (e, "sx_align", 1); setP (e, "n1_on", 1); setP (e, "n1_envamt", 1); setP (e, "n1_route", 3);
             setP (e, "nenv_a", 0.001f); setP (e, "nenv_d", 0.002f); setP (e, "nenv_s", 0); setP (e, "nenv_r", 0.001f);
             auto r = run (e, 0.5, { { 0.1, 0x90, 60, 127 }, { 0.101, 0x80, 60, 0 } });
@@ -338,7 +341,7 @@ int main (int argc, char** argv)
             CHECK (std::abs (lag - SpectralProcessor::kN) < 64, msg);
         }
         {
-            StochEngine e; e.prepare (48000, 512); silenceAll (e);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
             setP (e, "s_on", 1); setP (e, "s_sync", 1); setP (e, "s_o1level", 0); setP (e, "s_o2level", 1); setP (e, "s_o2coarse", 7); setP (e, "s_o2fine", 37); setP (e, "s_o2wave", 2);
             setP (e, "s_cutoff", 20000); setP (e, "s_flttype", 1); setP (e, "s_fltenv", 0); setP (e, "s_drift", 0);
             auto r = run (e, 1.0, { { 0, 0x90, 84, 100 } });
@@ -379,7 +382,7 @@ int main (int argc, char** argv)
         for (int i = 0; i < 48000; i += 32) { const float v = l.advance (s, 32, 120, 0, false); if (v > 0.9f) ++hi; if (v < -0.9f) ++lo; }
         CHECK (hi > 500 && lo > 500, "user-drawn LFO follows its 16 points");
 
-        StochEngine e; e.prepare (48000, 512); silenceAll (e);
+        auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e);
         setP (e, "n1_on", 1); setP (e, "n1_envamt", 0); setP (e, "pu_on", 1); setP (e, "pu_wave", 7); setP (e, "pu_depth", 1); setP (e, "pu_gate", 1); setP (e, "pu_div", 3);
         for (int k = 1; k <= 16; ++k) setP (e, ("pu_c" + std::to_string (k)).c_str(), (k % 2) ? 1.0f : 0.0f);
         auto r = run (e, 2.0, {}, 120, true);
@@ -393,7 +396,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- arp / seq timing
     {
         std::printf ("Arpeggiator / Sequencer / host sync\n");
-        StochEngine e; e.prepare (48000, 512); silenceAll (e); setP (e, "s_on", 1);
+        auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512); silenceAll (e); setP (e, "s_on", 1);
         setP (e, "ar_on", 1); setP (e, "ar_div", 4); setP (e, "ar_midiout", 1);
         // count arp note-ons via MIDI out over 2 s at 120 bpm, 1/16 -> 8/s
         int ons = 0; double ppq = 0;
@@ -410,7 +413,7 @@ int main (int argc, char** argv)
         char msg[100]; std::snprintf (msg, sizeof msg, "arp 1/16 @120 bpm: %d note-ons in 2 s (expected 16)", ons);
         CHECK (std::abs (ons - 16) <= 1, msg);
 
-        StochEngine s; s.prepare (48000, 512); silenceAll (s); setP (s, "s_on", 1); setP (s, "sq_on", 1); setP (s, "ar_midiout", 1);
+        auto sOwner = std::make_unique<StochEngine>(); StochEngine& s = *sOwner; s.prepare (48000, 512); silenceAll (s); setP (s, "s_on", 1); setP (s, "sq_on", 1); setP (s, "ar_midiout", 1);
         ons = 0; ppq = 0;
         for (int pos = 0; pos < 96000; pos += 512)
         {
@@ -422,7 +425,7 @@ int main (int argc, char** argv)
         std::snprintf (msg, sizeof msg, "sequencer 16 steps (12 active) @ 1/16: %d notes in 2 s (expected 12)", ons);
         CHECK (std::abs (ons - 12) <= 1, msg);
 
-        StochEngine s2; s2.prepare (48000, 512); silenceAll (s2); setP (s2, "s_on", 1); setP (s2, "sq_on", 1); setP (s2, "ar_midiout", 1);
+        auto s2Owner = std::make_unique<StochEngine>(); StochEngine& s2 = *s2Owner; s2.prepare (48000, 512); silenceAll (s2); setP (s2, "s_on", 1); setP (s2, "sq_on", 1); setP (s2, "ar_midiout", 1);
         setP (s2, "sq_len", 32); for (int k = 1; k <= 32; ++k) setP (s2, ("sq" + std::to_string (k) + "_on").c_str(), 1);
         setP (s2, "sq32_note", 7);
         std::vector<int> notes; ppq = 0;
@@ -441,7 +444,7 @@ int main (int argc, char** argv)
     // ---------------------------------------------------------------- full engine stress + CPU
     {
         std::printf ("Full engine stress\n");
-        StochEngine e; e.prepare (48000, 512);
+        auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512);
         for (int k = 1; k <= 8; ++k) { setP (e, ("n" + std::to_string (k) + "_on").c_str(), 1); setP (e, ("n" + std::to_string (k) + "_level").c_str(), 0.3f);
                                        setP (e, ("n" + std::to_string (k) + "_send").c_str(), 0.5f); setP (e, ("n" + std::to_string (k) + "_route").c_str(), 0); }
         setP (e, "s_voicemode", 3); setP (e, "s_univoices", 8); setP (e, "s_oscmode", 2); setP (e, "s_o3level", 0.5f);
@@ -481,7 +484,7 @@ int main (int argc, char** argv)
         std::printf ("Factory presets\n");
         for (const auto& fp : factoryPresets())
         {
-            StochEngine e; e.prepare (48000, 512);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512);
             bool idsOk = true;
             for (auto& [id, v] : fp.values)
             {
@@ -508,7 +511,7 @@ int main (int argc, char** argv)
             const FactoryPreset* fp = nullptr;
             for (auto& f : factoryPresets()) if (std::string (f.name) == name) fp = &f;
             if (! fp) continue;
-            StochEngine e; e.prepare (48000, 512);
+            auto eOwner = std::make_unique<StochEngine>(); StochEngine& e = *eOwner; e.prepare (48000, 512);
             for (auto& [id, v] : fp->values) e.params()[findParam (id)] = v;
             std::vector<Ev> ev;
             const std::string n = name;
