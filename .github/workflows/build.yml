@@ -10,6 +10,11 @@ on:
         required: true
         type: choice
         options: [core-tests-only, windows-x64, linux-x64, macos-universal]
+      commit_build:
+        description: "Commit the packaged build into builds/<target>/ of this repository"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   core-tests:
@@ -23,6 +28,8 @@ jobs:
 
   plugin:
     needs: core-tests
+    permissions:
+      contents: write
     if: ${{ inputs.target != 'core-tests-only' }}
     runs-on: ${{ inputs.target == 'windows-x64' && 'windows-2022' || inputs.target == 'macos-universal' && 'macos-14' || 'ubuntu-22.04' }}
     defaults:
@@ -67,3 +74,16 @@ jobs:
           T=$(find build -name 'stoch_core_tests' -type f -perm -u+x | head -1); "./$T"
           H=$(find build -path '*StochVST3HostTest_artefacts*' -type f -name 'StochVST3HostTest' -perm -u+x | head -1)
           "./$H" build/STOCH_artefacts/Release/VST3/STOCH.vst3
+      - name: Commit packaged build into the repository
+        if: ${{ inputs.commit_build }}
+        run: |
+          NAME="STOCH-0.1.0-${{ inputs.target }}"
+          mkdir -p "builds/${{ inputs.target }}"
+          (cd dist && if command -v 7z >/dev/null; then 7z a -tzip "../$NAME.zip" . >/dev/null; else zip -qr "../$NAME.zip" .; fi)
+          mv "$NAME.zip" "builds/${{ inputs.target }}/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add builds
+          git commit -m "Build: $NAME (MSVC/CI run ${{ github.run_id }}, all tests passed)"
+          git pull --rebase origin main
+          git push origin HEAD:main
