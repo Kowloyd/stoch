@@ -46,11 +46,24 @@ jobs:
         with:
           name: STOCH-${{ inputs.target }}
           path: dist
-      - name: DSP tests with the platform compiler
+      - name: DSP tests with the platform compiler (Windows)
+        if: ${{ inputs.target == 'windows-x64' }}
+        shell: pwsh
         run: |
-          T=$(find build -name 'stoch_core_tests*' -type f \( -name '*.exe' -o -perm -u+x \) | head -1)
-          echo "running $T"; "$T"
-      - name: VST3 host test (loads the built plug-in like a DAW)
+          $t = "build\Release\stoch_core_tests.exe"
+          & "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" > $null
+          Write-Host "running $t"
+          & $t
+          if ($LASTEXITCODE -ne 0) { Write-Host "exit code $LASTEXITCODE"; exit 1 }
+      - name: VST3 host test (Windows)
+        if: ${{ inputs.target == 'windows-x64' }}
+        shell: pwsh
         run: |
-          H=$(find build -path '*StochVST3HostTest_artefacts*' -type f \( -name 'StochVST3HostTest.exe' -o -name 'StochVST3HostTest' \) | head -1)
-          echo "running $H"; "$H" build/STOCH_artefacts/Release/VST3/STOCH.vst3
+          & "build\StochVST3HostTest_artefacts\Release\StochVST3HostTest.exe" "build\STOCH_artefacts\Release\VST3\STOCH.vst3"
+          if ($LASTEXITCODE -ne 0) { Write-Host "exit code $LASTEXITCODE"; exit 1 }
+      - name: DSP tests + host test (Linux / macOS)
+        if: ${{ inputs.target != 'windows-x64' }}
+        run: |
+          T=$(find build -name 'stoch_core_tests' -type f -perm -u+x | head -1); "./$T"
+          H=$(find build -path '*StochVST3HostTest_artefacts*' -type f -name 'StochVST3HostTest' -perm -u+x | head -1)
+          "./$H" build/STOCH_artefacts/Release/VST3/STOCH.vst3
